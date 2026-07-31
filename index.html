@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>バイリンガルマップ 簡単作成ツール｜walnuts</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+  :root{
+    --navy:#1F4A63; --coral:#C85A3E; --leaf:#7BA05B;
+    --cream:#FBF6EC; --mist:#EAF3F5; --ink:#3A4A52; --line:#E4DCCD;
+  }
+  *{box-sizing:border-box}
+  body{margin:0; font-family:"Zen Maru Gothic",sans-serif; color:var(--ink);
+    background:linear-gradient(160deg,var(--mist),var(--cream)); min-height:100vh;}
+  .app{display:grid; grid-template-columns:380px 1fr; min-height:100vh}
+  @media (max-width:900px){ .app{grid-template-columns:1fr} }
+
+  /* ---- controls ---- */
+  .controls{background:#fff; border-right:1px solid var(--line); padding:22px 20px 80px;
+    overflow-y:auto; max-height:100vh;}
+  @media (max-width:900px){ .controls{max-height:none} }
+  .brand{font-family:"M PLUS Rounded 1c"; font-weight:800; color:var(--navy); font-size:18px}
+  .brand small{display:block; font-weight:500; color:var(--coral); font-size:11px; margin-top:2px; letter-spacing:.08em}
+  .hint{font-size:12px; color:#8a938f; margin:10px 0 18px; line-height:1.6}
+  label.f{display:block; font-size:12px; font-weight:700; color:var(--navy); margin:14px 0 5px}
+  input[type=text], textarea, select{width:100%; border:1px solid var(--line); border-radius:10px;
+    padding:8px 10px; font-family:inherit; font-size:13px; color:var(--ink); background:#fdfcf9;}
+  input:focus,textarea:focus,select:focus{outline:2px solid var(--mist); border-color:var(--navy)}
+  textarea{resize:vertical; line-height:1.5}
+  .cardEdit{border:1px solid var(--line); border-radius:12px; padding:12px; margin:10px 0;
+    background:#fbfaf6; position:relative}
+  .cardEdit .agef{width:100px}
+  .rm{position:absolute; top:8px; right:8px; border:none; background:none; cursor:pointer;
+    font-size:15px; color:#b9a89c}
+  .rm:hover{color:var(--coral)}
+  .btn{display:inline-flex; align-items:center; gap:6px; cursor:pointer;
+    font-family:"M PLUS Rounded 1c"; font-weight:700; font-size:13px; border-radius:999px;
+    padding:9px 16px; border:1.5px solid var(--navy); background:var(--navy); color:#fff; margin-top:6px;}
+  .btn.ghost{background:#fff; color:var(--navy)}
+  .btn.add{border-color:var(--leaf); background:#fff; color:var(--leaf); width:100%;
+    justify-content:center; border-style:dashed}
+  .btn.sm{padding:6px 12px; font-size:12px; margin-top:0}
+  .toolbar{display:flex; gap:8px; flex-wrap:wrap; margin-top:18px; padding-top:16px; border-top:1px dashed var(--line)}
+
+  /* 絵本まわり */
+  .bookBox{margin-top:10px; padding-top:10px; border-top:1px dashed var(--line)}
+  .bookBox .lbl{font-size:11px; font-weight:700; color:var(--coral); margin-bottom:6px}
+  .bookRow{display:flex; gap:6px; align-items:center; margin-bottom:5px}
+  .bookRow .nm{flex:1; font-size:11.5px; line-height:1.35; background:#fff;
+    border:1px solid var(--line); border-radius:8px; padding:5px 8px}
+  .bookRow .nm b{display:block; color:var(--navy)}
+  .bookRow .nm span{color:#9aa39f; font-size:10.5px}
+  .bookRow button{border:none; background:none; cursor:pointer; color:#b9a89c; font-size:14px}
+  .bookRow button:hover{color:var(--coral)}
+  .pickRow{display:flex; gap:6px; margin-top:6px}
+  .pickRow select{flex:1; font-size:12px}
+
+  details{margin-top:16px; border:1px solid var(--line); border-radius:12px; background:#fbfaf6; padding:10px 12px}
+  details summary{cursor:pointer; font-size:12.5px; font-weight:700; color:var(--navy)}
+  details .inner{padding-top:10px}
+
+  /* ---- stage & map ---- */
+  .stage{padding:30px; display:flex; justify-content:center; align-items:flex-start; overflow:auto}
+  .map{width:900px; max-width:100%;
+    background:radial-gradient(circle at 15% 8%, #fff8ec 0, transparent 42%),
+      linear-gradient(150deg,#fffdf8,#f2f8f7);
+    border-radius:22px; padding:34px 34px 26px; box-shadow:0 18px 46px rgba(31,74,99,.12);
+    border:1px solid #eee5d2; position:relative;}
+  .map .title{font-family:"M PLUS Rounded 1c"; font-weight:800; color:var(--navy);
+    font-size:30px; text-align:center; line-height:1.25}
+  .map .sub{text-align:center; color:var(--coral); font-size:13px; font-weight:700; margin-top:4px; letter-spacing:.06em}
+  .hero{display:flex; flex-direction:column; align-items:center; margin:18px 0 6px}
+  .photo{width:118px; height:118px; border-radius:50%; object-fit:cover; border:5px solid #fff;
+    box-shadow:0 6px 16px rgba(31,74,99,.18);
+    background:#e9eef0 url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><text x="60" y="76" font-size="46" text-anchor="middle">🌰</text></svg>') center/60% no-repeat;}
+  .heroName{font-family:"M PLUS Rounded 1c"; font-weight:700; color:var(--navy); font-size:17px; margin-top:8px}
+  .heroAge{font-size:12px; color:#8a938f}
+  .legend{display:flex; justify-content:center; gap:16px; margin:6px 0 16px; font-size:11px; flex-wrap:wrap}
+  .legend span{display:inline-flex; align-items:center; gap:5px}
+  .dot{width:10px; height:10px; border-radius:50%}
+  .cards{display:grid; grid-template-columns:repeat(3,1fr); gap:14px}
+  @media (max-width:700px){ .cards{grid-template-columns:repeat(2,1fr)} }
+  .card{background:#fff; border-radius:16px; padding:14px 14px 12px; border:1px solid #efe7d6;
+    box-shadow:0 4px 12px rgba(31,74,99,.06); position:relative;}
+  .card .age{position:absolute; top:-11px; left:14px; background:var(--leaf); color:#fff;
+    font-family:"M PLUS Rounded 1c"; font-weight:700; font-size:12px; padding:3px 11px;
+    border-radius:999px; box-shadow:0 3px 8px rgba(123,160,91,.35)}
+  .card .jp{color:var(--navy); font-size:12.5px; line-height:1.55; margin-top:10px}
+  .card .en{color:var(--coral); font-size:12.5px; line-height:1.55; margin-top:8px}
+  .card .hours{display:inline-block; margin-top:8px; background:#fbece7; color:var(--coral);
+    font-weight:700; font-size:11px; padding:2px 9px; border-radius:999px}
+  .card .books{margin-top:10px; padding-top:8px; border-top:1px dashed #efe7d6}
+  .card .books .bt{font-size:10px; color:var(--leaf); font-weight:700; letter-spacing:.04em; margin-bottom:4px}
+  .card .books a{display:block; text-decoration:none; font-size:11px; line-height:1.35;
+    color:var(--navy); margin-bottom:5px; border-left:2px solid #f0e2d8; padding-left:6px}
+  .card .books a:hover{border-left-color:var(--coral)}
+  .card .books a em{display:block; font-style:normal; color:#9aa39f; font-size:10px}
+  .foot{text-align:center; color:#9aa39f; font-size:11px; margin-top:18px; line-height:1.6}
+  .foot b{color:var(--leaf)}
+
+  @media print{
+    body{background:#fff}
+    .app{display:block}
+    .controls{display:none}
+    .stage{display:block; padding:0}
+    .map{box-shadow:none; border:none; width:100%; border-radius:0}
+    .card .books a{color:var(--navy) !important}
+    @page{margin:10mm}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ====== CONTROLS ====== -->
+  <aside class="controls">
+    <div class="brand">バイリンガルマップ<small>SIMPLE MAKER ・ walnuts</small></div>
+    <div class="hint">お子さんの名前と、年齢ごとの目安を入れると、右のマップが完成します。<br>
+      各カードに<b>お気に入りの絵本</b>を登録すると、書名がAmazon検索リンクになります。</div>
+
+    <label class="f">お子さんの名前</label>
+    <input type="text" id="name" value="みおみお">
+
+    <label class="f">今の年齢</label>
+    <input type="text" id="age" value="0歳4か月">
+
+    <label class="f">写真（任意・この画面の中だけで使われます）</label>
+    <input type="file" id="photo" accept="image/*">
+
+    <label class="f">サブタイトル</label>
+    <input type="text" id="sub" value="音とリズムで、ことばの土台をつくろう">
+
+    <label class="f">フッターのひとこと</label>
+    <input type="text" id="foot" value="1年に1回、見直してみよう">
+
+    <label class="f" style="margin-top:20px">年齢カード</label>
+    <div id="cardList"></div>
+    <button class="btn add" id="addCard">＋ カードを追加</button>
+
+    <!-- 絵本ライブラリ -->
+    <details id="libBox">
+      <summary>📚 絵本ライブラリを編集する</summary>
+      <div class="inner">
+        <div class="hint" style="margin:0 0 8px">
+          1行に1冊。<b>書名｜著者</b> の形で入力してください（区切りは全角の縦棒）。<br>
+          著者は省略可。ここに入れた本が、各カードのプルダウンに出ます。
+        </div>
+        <textarea id="libText" rows="10" spellcheck="false"></textarea>
+        <button class="btn ghost sm" id="libApply" style="margin-top:8px">リストを反映する</button>
+      </div>
+    </details>
+
+    <!-- 保存・復元 -->
+    <details>
+      <summary>💾 入力内容を保存・復元する</summary>
+      <div class="inner">
+        <div class="hint" style="margin:0 0 8px">
+          「書き出す」で下の枠にデータが出ます。メモ帳などに貼って保存し、次回は貼り付けて「読み込む」を押してください。
+        </div>
+        <textarea id="ioText" rows="6" spellcheck="false" placeholder="ここにデータが出ます"></textarea>
+        <div style="display:flex; gap:6px; margin-top:8px">
+          <button class="btn ghost sm" id="ioOut">書き出す</button>
+          <button class="btn ghost sm" id="ioIn">読み込む</button>
+        </div>
+      </div>
+    </details>
+
+    <!-- Amazon設定 -->
+    <details>
+      <summary>🔗 Amazonリンクの設定</summary>
+      <div class="inner">
+        <div class="hint" style="margin:0 0 8px">
+          書名をクリックすると <b>Amazonの検索結果</b>が開きます（版が変わってもリンク切れしません）。<br>
+          アソシエイトIDをお持ちなら入力するとタグが付きます。<br>
+          <b>※IDを使う場合は、配布物に「Amazonアソシエイト・プログラムの参加者です」という表記が必要です。</b>
+        </div>
+        <label class="f">アソシエイトID（任意）</label>
+        <input type="text" id="amztag" placeholder="例）walnuts-22">
+      </div>
+    </details>
+
+    <div class="toolbar">
+      <button class="btn" id="btnPrint">🖨 印刷 / PDF</button>
+      <button class="btn ghost" id="btnPng">🖼 画像で保存(PNG)</button>
+    </div>
+  </aside>
+
+  <!-- ====== STAGE ====== -->
+  <main class="stage">
+    <div class="map" id="map">
+      <div class="title" id="mTitle"></div>
+      <div class="sub" id="mSub"></div>
+      <div class="hero">
+        <img class="photo" id="mPhoto" alt="">
+        <div class="heroName" id="mName"></div>
+        <div class="heroAge" id="mAge"></div>
+      </div>
+      <div class="legend">
+        <span><i class="dot" style="background:var(--navy)"></i>日本語</span>
+        <span><i class="dot" style="background:var(--coral)"></i>英語（＋インプット目安）</span>
+        <span><i class="dot" style="background:var(--leaf)"></i>お気に入りの絵本</span>
+      </div>
+      <div class="cards" id="mCards"></div>
+      <div class="foot" id="mFoot"></div>
+    </div>
+  </main>
+</div>
+
+<script>
+/* =========================================================
+   絵本ライブラリ（初期値）
+   ---------------------------------------------------------
+   ここは「walnutsが実際に使っている本」の初期サンプルです。
+   協会の推薦絵本リストをお使いになる場合は、画面左の
+   「📚 絵本ライブラリを編集する」から貼り付けてください。
+   （このファイル自体には協会のリストは含めていません）
+   ========================================================= */
+let LIB_TEXT = [
+  "Brown Bear, Brown Bear, What Do You See?｜Bill Martin Jr. / Eric Carle",
+  "Polar Bear, Polar Bear, What Do You Hear?｜Bill Martin Jr. / Eric Carle",
+  "Where Is Baby's Belly Button?｜Karen Katz",
+  "From Head to Toe｜Eric Carle",
+  "The Very Hungry Caterpillar｜Eric Carle",
+  "Wee Sing Children's Songs and Fingerplays｜Pamela Conn Beall / Susan Hagen Nipp",
+  "Twinkle, Twinkle, Little Star｜伝承童謡（絵本版いろいろ）",
+  "Old MacDonald Had a Farm｜伝承童謡（絵本版いろいろ）",
+  "Five Little Ducks｜伝承童謡（絵本版いろいろ）",
+  "Down by the Station｜伝承童謡（絵本版いろいろ）"
+].join("\n");
+
+let LIB = [];
+
+// ---- 年齢カードの初期値（Dタイプ進度の目安・文章は独自表現）----
+let cards = [
+  {age:"1歳", jp:"喃語や単語がふえてくる", en:"歌と読み聞かせを楽しむ", hours:"目安 100時間", books:[]},
+  {age:"2歳", jp:"二語文が出てくる。自分でページをめくる", en:"お気に入りの絵本・歌ができる", hours:"目安 500時間", books:[]},
+  {age:"3歳", jp:"会話がふえ、質問が多くなる", en:"2〜3語文の発話が見られる", hours:"目安 1000時間", books:[]},
+  {age:"5歳", jp:"ひらがなに興味を持ちはじめる", en:"文字を拾い読みする", hours:"目安 2000時間", books:[]},
+  {age:"7歳", jp:"長めの本を自分で読める", en:"300語ほどの絵本・簡単な会話", hours:"目安 3000時間", books:[]},
+  {age:"9歳", jp:"読書の幅が広がる", en:"1000語の絵本・英作文に挑戦", hours:"目安 4000時間", books:[]},
+];
+
+let photoData = "";
+const $ = id => document.getElementById(id);
+const esc = s => (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+
+// ---------- ライブラリ ----------
+function parseLib(text){
+  return text.split("\n").map(l=>l.trim()).filter(Boolean).map(line=>{
+    const p = line.split(/[｜|]/);
+    return { title:(p[0]||"").trim(), author:(p[1]||"").trim() };
+  }).filter(b=>b.title);
+}
+function amazonUrl(b){
+  const tag = ($("amztag").value||"").trim();
+  const q = encodeURIComponent([b.title, b.author].filter(Boolean).join(" ").replace(/（.*?）/g,""));
+  return "https://www.amazon.co.jp/s?k=" + q + (tag ? "&tag=" + encodeURIComponent(tag) : "");
+}
+
+// ---------- コントロール ----------
+function renderControls(){
+  const list = $("cardList"); list.innerHTML = "";
+  cards.forEach((c,i)=>{
+    const opts = LIB.map((b,bi)=>`<option value="${bi}">${esc(b.title)}</option>`).join("");
+    const rows = c.books.map((b,bj)=>`
+      <div class="bookRow">
+        <div class="nm"><b>${esc(b.title)}</b>${b.author?`<span>${esc(b.author)}</span>`:""}</div>
+        <button data-del="${i}:${bj}" title="削除">✕</button>
+      </div>`).join("");
+
+    const d = document.createElement("div");
+    d.className = "cardEdit";
+    d.innerHTML = `
+      <button class="rm" title="このカードを削除" data-rmcard="${i}">✕</button>
+      <input type="text" class="agef" data-k="age" data-i="${i}" value="${esc(c.age)}" placeholder="1歳">
+      <label class="f">日本語</label>
+      <textarea data-k="jp" data-i="${i}" rows="2">${esc(c.jp)}</textarea>
+      <label class="f">英語</label>
+      <textarea data-k="en" data-i="${i}" rows="2">${esc(c.en)}</textarea>
+      <label class="f">インプット目安</label>
+      <input type="text" data-k="hours" data-i="${i}" value="${esc(c.hours)}" placeholder="目安 100時間">
+
+      <div class="bookBox">
+        <div class="lbl">📖 この頃のお気に入り</div>
+        ${rows || '<div style="font-size:11px;color:#b3bcb8">まだ登録がありません</div>'}
+        <div class="pickRow">
+          <select data-sel="${i}"><option value="">— ライブラリから選ぶ —</option>${opts}</select>
+          <button class="btn ghost sm" data-addlib="${i}">追加</button>
+        </div>
+        <div class="pickRow">
+          <input type="text" data-freet="${i}" placeholder="書名を自由入力">
+          <button class="btn ghost sm" data-addfree="${i}">追加</button>
+        </div>
+      </div>`;
+    list.appendChild(d);
+  });
+
+  // テキスト系
+  list.querySelectorAll("[data-k]").forEach(el=>{
+    el.addEventListener("input", e=>{
+      cards[+e.target.dataset.i][e.target.dataset.k] = e.target.value;
+      renderMap();
+    });
+  });
+  // カード削除
+  list.querySelectorAll("[data-rmcard]").forEach(b=>{
+    b.addEventListener("click", e=>{
+      cards.splice(+e.target.dataset.rmcard,1); renderControls(); renderMap();
+    });
+  });
+  // 絵本削除
+  list.querySelectorAll("[data-del]").forEach(b=>{
+    b.addEventListener("click", e=>{
+      const [i,j] = e.target.dataset.del.split(":").map(Number);
+      cards[i].books.splice(j,1); renderControls(); renderMap();
+    });
+  });
+  // ライブラリから追加
+  list.querySelectorAll("[data-addlib]").forEach(b=>{
+    b.addEventListener("click", e=>{
+      const i = +e.target.dataset.addlib;
+      const sel = list.querySelector(`[data-sel="${i}"]`);
+      if(sel.value === "") return;
+      const src = LIB[+sel.value];
+      cards[i].books.push({title:src.title, author:src.author});
+      renderControls(); renderMap();
+    });
+  });
+  // 自由入力から追加
+  list.querySelectorAll("[data-addfree]").forEach(b=>{
+    b.addEventListener("click", e=>{
+      const i = +e.target.dataset.addfree;
+      const inp = list.querySelector(`[data-freet="${i}"]`);
+      const v = inp.value.trim();
+      if(!v) return;
+      const p = v.split(/[｜|]/);
+      cards[i].books.push({title:(p[0]||"").trim(), author:(p[1]||"").trim()});
+      inp.value = "";
+      renderControls(); renderMap();
+    });
+  });
+}
+
+// ---------- マップ ----------
+function renderMap(){
+  $("mTitle").innerHTML = esc($("name").value||"○○") + "の<br>バイリンガルマップ";
+  $("mSub").textContent  = $("sub").value;
+  $("mName").textContent = $("name").value;
+  $("mAge").textContent  = "いま " + $("age").value;
+  $("mFoot").innerHTML   = esc($("foot").value) + " ・ <b>walnuts</b> 🌰";
+  if(photoData){ $("mPhoto").src = photoData; $("mPhoto").style.background = "none"; }
+
+  const wrap = $("mCards"); wrap.innerHTML = "";
+  cards.forEach(c=>{
+    const books = c.books.length ? `
+      <div class="books">
+        <div class="bt">この頃のお気に入り</div>
+        ${c.books.map(b=>`<a href="${amazonUrl(b)}" target="_blank" rel="noopener">${esc(b.title)}${b.author?`<em>${esc(b.author)}</em>`:""}</a>`).join("")}
+      </div>` : "";
+    const el = document.createElement("div");
+    el.className = "card";
+    el.innerHTML = `
+      <span class="age">${esc(c.age)}</span>
+      <div class="jp">${esc(c.jp)}</div>
+      <div class="en">${esc(c.en)}</div>
+      ${c.hours ? `<span class="hours">${esc(c.hours)}</span>` : ""}
+      ${books}`;
+    wrap.appendChild(el);
+  });
+}
+
+// ---------- 各種イベント ----------
+$("photo").addEventListener("change", e=>{
+  const f = e.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = ev => { photoData = ev.target.result; renderMap(); };
+  r.readAsDataURL(f);
+});
+["name","age","sub","foot"].forEach(id => $(id).addEventListener("input", renderMap));
+$("amztag").addEventListener("input", renderMap);
+
+$("addCard").addEventListener("click", ()=>{
+  cards.push({age:"○歳", jp:"", en:"", hours:"", books:[]});
+  renderControls(); renderMap();
+});
+
+$("libApply").addEventListener("click", ()=>{
+  LIB_TEXT = $("libText").value;
+  LIB = parseLib(LIB_TEXT);
+  renderControls();
+  alert("ライブラリを反映しました（" + LIB.length + "冊）");
+});
+
+$("ioOut").addEventListener("click", ()=>{
+  $("ioText").value = JSON.stringify({
+    name:$("name").value, age:$("age").value, sub:$("sub").value,
+    foot:$("foot").value, tag:$("amztag").value, lib:$("libText").value, cards:cards
+  });
+  $("ioText").select();
+});
+$("ioIn").addEventListener("click", ()=>{
+  try{
+    const d = JSON.parse($("ioText").value);
+    if(d.name!==undefined) $("name").value = d.name;
+    if(d.age!==undefined)  $("age").value  = d.age;
+    if(d.sub!==undefined)  $("sub").value  = d.sub;
+    if(d.foot!==undefined) $("foot").value = d.foot;
+    if(d.tag!==undefined)  $("amztag").value = d.tag;
+    if(d.lib!==undefined){ $("libText").value = d.lib; LIB = parseLib(d.lib); }
+    if(Array.isArray(d.cards)) cards = d.cards.map(c=>({...c, books:c.books||[]}));
+    renderControls(); renderMap();
+    alert("読み込みました");
+  }catch(err){ alert("データを読み込めませんでした。文字が欠けていないかご確認ください。"); }
+});
+
+$("btnPrint").addEventListener("click", ()=>window.print());
+$("btnPng").addEventListener("click", ()=>{
+  if(typeof html2canvas === "undefined"){
+    alert("画像化ライブラリを読み込めませんでした。『印刷 / PDF』からPDF保存をお使いください。"); return;
+  }
+  html2canvas($("map"),{scale:2, backgroundColor:null, useCORS:true}).then(canvas=>{
+    const a = document.createElement("a");
+    a.download = ($("name").value||"map") + "_bilingual_map.png";
+    a.href = canvas.toDataURL("image/png"); a.click();
+  });
+});
+
+// ---------- 初期化 ----------
+$("libText").value = LIB_TEXT;
+LIB = parseLib(LIB_TEXT);
+renderControls();
+renderMap();
+</script>
+</body>
+</html>
+
